@@ -120,3 +120,32 @@ canvas{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;max-
   #item{gap:14px}
   main.wrap{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 }
+
+/* Today’s weather */
+#weather{margin-top:22px;padding:14px 18px;background:#faf5f2;border:1px solid #eee3df;border-radius:18px}
+.weatherRow{display:flex;align-items:center;gap:12px}
+.weatherRow svg{width:32px;height:32px;color:var(--wine)}
+.weatherRow div{min-width:0;flex:1;overflow-wrap:anywhere}
+#reading{display:block;font-size:19px;letter-spacing:-.02em}
+#place,#weatherBox form span,.wxNote,.credit{display:block;color:#695e5c;font-size:14px;line-height:1.4;margin-top:4px}
+.credit{font-size:12px;margin:5px 0 0 44px}
+#weather a,#weatherBox a,#weatherEdit,#automatic{color:var(--wine)}
+#weatherEdit{font-weight:600}
+#weatherBox form{margin-top:20px;padding-top:17px;border-top:1px solid var(--line)}
+#weatherBox form .row{margin:9px 0}
+#weatherBox input{min-width:0;width:100%;padding:0 10px;height:50px}
+#weatherBox form span:empty{display:none}
+#weatherStatus{margin:8px 0 12px;overflow-wrap:anywhere}
+#cities{max-height:24dvh;overflow:auto}
+#cities button{width:100%;margin-top:6px;text-align:left;justify-content:start;white-space:normal;padding:10px 12px;line-height:1.35}
+#automatic{width:100%}
+.wxNote{margin:18px 0 0;font-size:13px}
+@media(max-width:600px){
+  #weather{padding:12px;margin-top:16px}
+  .weatherRow{gap:7px}
+  .weatherRow svg{width:25px}
+  #reading{font-size:16px}
+  #place{font-size:13px}
+  #weatherEdit{padding:0 12px}
+  .credit{margin-left:32px}
+}

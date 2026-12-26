@@ -556,3 +556,187 @@ restore.onchange=async()=>{
       "Import saved. Reopen the closet to see your items.";
   }finally{setBusy(false);restore.value=""}
 };
+
+// Weather preferences live independently of the clothing store and its backup.
+const weatherBox=$("#weatherBox"), editWeather=$("#weatherEdit");
+const cityInput=$("#city"), cityResults=$("#cities"), searchStatus=$("#searchStatus");
+const manualInput=$("#degrees"), autoButton=$("#automatic");
+let settingsDB, cityChoice=null, manual=null, temperature=null;
+let weatherRequest=0, searchRequest=0, lastAttempt=0, pendingWeather=false;
+let storageNotice="", weatherError="";
+function dayKey(){return new Date().toDateString()}
+function temperatureLabel(f){
+  return f>=80?"Hot":f>=65?"Warm":f>=50?"Cool":"Cold";
+}
+function preference(value){
+  return new Promise((resolve,reject)=>{
+    const tx=settingsDB.transaction("preferences",value?"readwrite":"readonly");
+    const store=tx.objectStore("preferences");
+    const op=value?store.put(value,"weather"):store.get("weather");
+    tx.oncomplete=()=>resolve(op.result);
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+async function rememberWeather(){
+  try{
+    await preference({cityChoice,manual});
+    storageNotice="";
+  }catch{
+    storageNotice="Weather settings couldn’t be saved. They’ll work for this session.";
+  }
+  paintWeather();
+}
+function paintWeather(){
+  const reading=temperature===null?"":temperature+"°F · "+temperatureLabel(temperature);
+  const name=cityChoice?.label||"";
+  $("#reading").textContent=reading||(pendingWeather?"Checking weather…":weatherError?"Weather unavailable":"Today’s weather");
+  $("#place").textContent=manual?"Manual · Today":weatherError?"Tap Edit to retry or enter °F":name||"Choose a city or enter °F";
+  if(storageNotice)$("#place").textContent+=" · Session only";
+  $(".credit").hidden=!cityChoice||!!manual;
+  editWeather.textContent=cityChoice||manual?"Edit":"Set up";
+  autoButton.hidden=!cityChoice;
+  autoButton.disabled=pendingWeather;
+  autoButton.textContent=manual?"Use live weather":pendingWeather?"Checking…":"Refresh weather";
+  $("#weatherStatus").textContent=[
+    name,manual?reading+" (manual)":weatherError||(pendingWeather?"Checking weather…":reading),storageNotice
+  ].filter(Boolean).join(" · ");
+}
+async function weatherJSON(url){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),10000);
+  try{
+    const response=await fetch(url,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store"});
+    if(!response.ok)throw Error("Weather service unavailable");
+    const json=await response.json();
+    if(!json||json.error)throw Error("Weather service error");
+    return json;
+  }finally{clearTimeout(timeout)}
+}
+async function getTemperature(){
+  if(!cityChoice||manual)return;
+  const token=++weatherRequest;
+  pendingWeather=true;
+  lastAttempt=Date.now();
+  temperature=null;
+  weatherError="";
+  paintWeather();
+  try{
+    const url=new URL("https://api.open-meteo.com/v1/forecast");
+    url.search=new URLSearchParams({latitude:cityChoice.latitude,longitude:cityChoice.longitude,
+      current:"temperature_2m",temperature_unit:"fahrenheit"});
+    const data=await weatherJSON(url);
+    if(token!==weatherRequest)return;
+    const f=data.current?.temperature_2m;
+    if(!Number.isFinite(f)||data.current_units?.temperature_2m!=="°F")throw Error("Invalid temperature");
+    temperature=Math.round(f);
+  }catch{
+    if(token===weatherRequest)weatherError="Couldn’t load weather. Retry or enter °F below.";
+  }finally{
+    if(token===weatherRequest){pendingWeather=false;paintWeather()}
+  }
+}
+function chooseLive(place){
+  cityChoice=place;
+  manual=null;
+  weatherBox.close();
+  getTemperature();
+  rememberWeather();
+}
+autoButton.onclick=()=>chooseLive(cityChoice);
+editWeather.onclick=()=>{
+  cityInput.value="";
+  manualInput.value=manual?String(manual.value):"";
+  manualInput.setCustomValidity("");
+  cityResults.replaceChildren();
+  searchStatus.textContent="";
+  paintWeather();
+  weatherBox.showModal();
+  weatherBox.scrollTop=0;
+};
+function resetSearch(){
+  searchRequest++;
+  cityResults.replaceChildren();
+  searchStatus.textContent="";
+}
+cityInput.oninput=resetSearch;
+weatherBox.onclose=resetSearch;
+$("#cityForm").onsubmit=async event=>{
+  event.preventDefault();
+  const query=cityInput.value.trim();
+  resetSearch();
+  if(query.length<2){searchStatus.textContent="Type at least two letters.";return}
+  const token=searchRequest;
+  cityInput.blur();
+  searchStatus.textContent="Searching…";
+  try{
+    const url=new URL("https://geocoding-api.open-meteo.com/v1/search");
+    url.search=new URLSearchParams({name:query,count:10,language:"en",format:"json"});
+    const data=await weatherJSON(url);
+    if(token!==searchRequest)return;
+    for(const location of data.results||[]){
+      const {latitude,longitude,name,admin1,admin2,country}=location;
+      if(!name||!Number.isFinite(latitude)||!Number.isFinite(longitude))continue;
+      const label=[...new Set([name,admin1,country].filter(Boolean))].join(", ");
+      const choice=button("",()=>chooseLive({label,latitude,longitude}));
+      choice.textContent=label+(admin2&&admin2!==name?" · "+admin2:"");
+      cityResults.append(choice);
+    }
+    searchStatus.textContent=cityResults.childElementCount?"Choose a city to remember it.":"No matches. Try the city name alone or enter °F below.";
+  }catch{
+    if(token===searchRequest)searchStatus.textContent="City search unavailable. Try again or enter °F below.";
+  }
+};
+manualInput.oninput=()=>manualInput.setCustomValidity("");
+$("#manualForm").onsubmit=event=>{
+  event.preventDefault();
+  const text=manualInput.value.trim().replace("−","-").replace(",",".");
+  const f=Number(text);
+  if(!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)||f< -150||f>150){
+    manualInput.setCustomValidity("Enter a temperature from −150 to 150°F.");
+    manualInput.reportValidity();
+    return;
+  }
+  weatherRequest++;
+  pendingWeather=false;
+  weatherError="";
+  temperature=Math.round(f);
+  manual={value:temperature,day:dayKey()};
+  weatherBox.close();
+  paintWeather();
+  rememberWeather();
+};
+function resumeWeather(){
+  if(document.hidden||editWeather.disabled)return;
+  if(manual&&manual.day!==dayKey()){
+    manual=null;
+    temperature=null;
+    lastAttempt=0;
+    rememberWeather();
+    paintWeather();
+  }
+  if(!manual&&cityChoice&&!pendingWeather&&Date.now()-lastAttempt>=900000)getTemperature();
+}
+async function startWeather(){
+  try{
+    settingsDB=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open("PersonalWardrobeWeather",1);
+      req.onupgradeneeded=()=>req.result.createObjectStore("preferences");
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(Error("Weather storage blocked"));
+    });
+    const saved=await preference();
+    cityChoice=saved?.cityChoice||null;
+    if(saved?.manual?.day===dayKey()&&Number.isFinite(saved.manual.value)){
+      manual=saved.manual;
+      temperature=manual.value;
+    }
+  }catch{storageNotice="Weather settings unavailable. Changes will last for this session."}
+  editWeather.disabled=false;
+  paintWeather();
+  resumeWeather();
+}
+document.addEventListener("visibilitychange",resumeWeather);
+window.addEventListener("pageshow",resumeWeather);
+setInterval(resumeWeather,60000);
+startWeather();

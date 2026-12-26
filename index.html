@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; manifest-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; manifest-src data:; connect-src https://geocoding-api.open-meteo.com https://api.open-meteo.com; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#80364a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Closet">
 <title>My Closet | Wardrobe</title>
-<link rel="stylesheet" href="style.css">
-<script defer src="script.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="script.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -20,6 +20,31 @@
 </div></header>
 <main class="wrap">
 <div class="row"><h1>My Closet <small id="count"></small></h1><button class="primary add">Add item</button></div>
+<section id="weather" aria-label="Today's weather">
+  <div class="weatherRow">
+    <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M10 19V7a4 4 0 0 1 8 0v12a7 7 0 1 1-8 0ZM14 11v13M22 7h5m-5 5h3m-3 5h5"/><circle cx="14" cy="24" r="2" fill="currentColor"/></svg>
+    <div aria-live="polite"><strong id="reading">Today’s weather</strong><span id="place">Choose a city or enter °F</span></div>
+    <button id="weatherEdit" disabled>Set up</button>
+  </div>
+  <div class="credit" hidden>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></div>
+</section>
+<dialog id="weatherBox" aria-labelledby="weatherTitle">
+  <div class="row"><h2 id="weatherTitle">Today’s weather</h2><button class="close" aria-label="Close">×</button></div>
+  <p id="weatherStatus" role="status"></p>
+  <button id="automatic" hidden>Use live weather</button>
+  <form id="cityForm">
+    <label for="city">Find your city</label>
+    <div class="row"><input type="search" id="city" placeholder="Mountain View" minlength="2" maxlength="100" required autocomplete="off" enterkeyhint="search"><button class="primary">Search</button></div>
+    <span id="searchStatus" role="status"></span>
+    <div id="cities"></div>
+  </form>
+  <form id="manualForm">
+    <label for="degrees">Enter temperature (°F)</label>
+    <div class="row"><input id="degrees" type="text" inputmode="text" placeholder="e.g. 68" required maxlength="8" autocomplete="off" enterkeyhint="done"><button class="primary">Use °F</button></div>
+    <span>Manual entry lasts until midnight on your phone.</span>
+  </form>
+  <p class="wxNote">Only city searches and weather coordinates go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your photos stay on this device.</p>
+</dialog>
 <div class="tools"><nav aria-label="Category"></nav><button id="filters" aria-expanded="false" aria-controls="panel">Filters</button></div>
 <form hidden id="panel"></form>
 <p id="error" role="alert"></p>
