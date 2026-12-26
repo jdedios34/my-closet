@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Closet">
 <title>My Closet | Wardrobe</title>
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="script.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3.1">
+<script defer src="script.js?v=3.1"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -44,6 +44,34 @@
     <span>Manual entry lasts until midnight on your phone.</span>
   </form>
   <p class="wxNote">Only city searches and weather coordinates go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your photos stay on this device.</p>
+</dialog>
+<div class="lookActions">
+  <button class="primary" id="plan" disabled>Generate outfit</button>
+  <button id="collection" disabled>Saved outfits</button>
+</div>
+<dialog id="planner" aria-labelledby="lookTitle">
+  <div class="row"><h2 id="lookTitle">Build an outfit</h2><button class="close" aria-label="Close">×</button></div>
+  <p id="lookWeather"></p>
+  <div class="pair">
+    <label>Occasion<select id="occasion"></select></label>
+    <label>Season<select id="seasonChoice"></select></label>
+  </div>
+  <label class="paletteLabel">Color palette<select id="palette">
+    <option value="earth">Earth tones</option>
+    <option value="classic">Classic neutrals</option>
+    <option value="mix">Surprise me</option>
+  </select></label>
+  <div id="samples"><span aria-hidden="true"></span><span id="paletteHint"></span></div>
+  <div class="flags"><label><input id="extras" type="checkbox">Include accessories</label></div>
+  <div class="lookActions"><button class="primary" id="generate">Generate outfit</button><button id="keep" hidden>Save outfit</button></div>
+  <p role="status" id="lookMessage"></p>
+  <div id="pieces"></div>
+</dialog>
+<dialog id="savedLooks" aria-labelledby="savedTitle">
+  <div class="row"><h2 id="savedTitle">Saved outfits</h2><button class="close" aria-label="Close">×</button></div>
+  <p class="wxNote">Saved on this device. Closet backups include items and photos only.</p>
+  <p id="savedMessage" role="status"></p>
+  <div id="savedList"></div>
 </dialog>
 <div class="tools"><nav aria-label="Category"></nav><button id="filters" aria-expanded="false" aria-controls="panel">Filters</button></div>
 <form hidden id="panel"></form>
@@ -106,6 +134,7 @@
 <p role="alert" id="problem"></p>
 <label>Item name<input id="name" required maxlength="90" pattern=".*\S.*" placeholder="e.g. Black hoodie"></label>
 <div class="pair" id="details"></div>
+<fieldset><legend>Occasions <span>Choose all that fit</span></legend><div id="occasions"></div></fieldset>
 <fieldset><legend>Seasons</legend><div id="seasons"></div></fieldset>
 <div class="flags"><label><input type="checkbox" id="favorite">Favorite</label><label><input type="checkbox" id="laundry">In the laundry</label></div>
 <div class="row actions"><button type="button" id="delete">Delete</button><button class="primary" id="save">Save item</button></div>

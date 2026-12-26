@@ -32,13 +32,18 @@ const fields={
   Category:categories,
   Color:"Black White Gray Charcoal Cream Beige Tan Brown Burgundy Red Orange Yellow Green Olive Teal Blue Navy Purple Pink Gold Silver Multicolor Other".split(" "),
   Temperature:["Hot (80°F+)","Warm (65–79°F)","Cool (50–64°F)","Cold (below 50°F)"],
-  Style:["Casual","School","Work","Dressy","Lounge"]
+  Style:["Casual","School","Work","Dressy","Lounge","Date night","Going out",
+    "Business casual","Formal","Streetwear","Gym","Travel"]
 };
+// Earlier closets and backups stored a single style as a string.
+function occasionsFor(item){
+  return Array.isArray(item.Style)?item.Style:item.Style?[item.Style]:[];
+}
 let category="All", items=[], urls=[], draft, db;
 const panel=$("#panel"), editor=$("#editor"), crop=$("#crop"), form=$("#item");
 function selectField(container,key,choices){
   const label=document.createElement("label");
-  label.textContent=key;
+  label.textContent=key==="Style"?"Occasion":key;
   const select=document.createElement("select");
   select.name=key;
   select.required=container!==panel;
@@ -47,7 +52,17 @@ function selectField(container,key,choices){
   label.append(select);
   container.append(label);
 }
-for(const [key,choices] of Object.entries(fields))selectField($("#details"),key,choices);
+for(const [key,choices] of Object.entries(fields)){
+  if(key!=="Style")selectField($("#details"),key,choices);
+}
+for(const value of fields.Style){
+  const label=document.createElement("label");
+  const input=document.createElement("input");
+  input.type="checkbox";
+  input.value=value;
+  label.append(input,value);
+  $("#occasions").append(label);
+}
 for(const season of seasons){
   $("#seasons").insertAdjacentHTML("beforeend",'<label><input type="checkbox" value="'+season+'">'+season+'</label>');
 }
@@ -79,6 +94,7 @@ $("#filters").onclick=()=>{
 function matches(item,filters){
   if(category!=="All" && item.Category!==category)return false;
   return filters.every(([key,value])=>{
+    if(key==="Style")return occasionsFor(item).includes(value);
     if(key==="Season")return item.seasons.includes(value);
     if(key==="Status")return value==="Favorites"?item.favorite:value==="Available"?!item.laundry:item.laundry;
     return item[key]===value;
@@ -111,7 +127,7 @@ function card(item){
   flip();
   if(item.laundry)el.insertAdjacentHTML("beforeend",'<span class="badge">In laundry</span>');
   el.querySelector("strong").textContent=item.name;
-  el.querySelector("p").textContent=[item.Color,item.Category,item.Style].join(" · ");
+  el.querySelector("p").textContent=[item.Color,item.Category,occasionsFor(item).join(", ")].join(" · ");
   const heart=button(icon("heart"),()=>commit("put",{...item,favorite:!item.favorite}));
   heart.setAttribute("aria-label","Favorite "+item.name);
   heart.setAttribute("aria-pressed",String(item.favorite));
@@ -183,6 +199,7 @@ try{
       items=(await transact("getAll")).reverse();
       render();
       $("#backup").disabled=false;
+      $("#plan").disabled=$("#collection").disabled=false;
       $("#storage").innerHTML=icon("lock")+"Saved on this device";
       document.querySelectorAll(".add").forEach(b=>b.disabled=false);
     }catch{failStorage()}
@@ -204,7 +221,8 @@ function openItem(item={}){
   $("#title").textContent=item.id?"Edit item":"Add item";
   $("#delete").hidden=!item.id;
   $("#name").value=item.name||"";
-  for(const key in fields)form.elements[key].value=item[key]||"";
+  for(const key in fields)if(key!=="Style")form.elements[key].value=item[key]||"";
+  for(const input of document.querySelectorAll("#occasions input"))input.checked=occasionsFor(item).includes(input.value);
   for(const input of document.querySelectorAll("#seasons input"))input.checked=!!item.seasons?.includes(input.value);
   $("#favorite").checked=!!item.favorite;
   $("#laundry").checked=!!item.laundry;
@@ -246,13 +264,14 @@ $("#delete").onclick=()=>{
 form.onsubmit=e=>{
   e.preventDefault();
   const selected=[...document.querySelectorAll("#seasons input:checked")].map(el=>el.value);
-  if(!draft.front||!selected.length){
-    problem.textContent=!draft.front?"Add a front photo first.":"Choose at least one season.";
+  const styles=[...document.querySelectorAll("#occasions input:checked")].map(el=>el.value);
+  if(!draft.front||!selected.length||!styles.length){
+    problem.textContent=!draft.front?"Add a front photo first.":!styles.length?"Choose at least one occasion.":"Choose at least one season.";
     problem.scrollIntoView({block:"center"});
     return;
   }
   commit("put",{...draft,...Object.fromEntries(new FormData(form)),name:$("#name").value.trim(),
-    seasons:selected,favorite:$("#favorite").checked,laundry:$("#laundry").checked});
+    Style:styles,seasons:selected,favorite:$("#favorite").checked,laundry:$("#laundry").checked});
 };
 
 // Work on a square white canvas, preserving the entire image at minimum zoom.
@@ -422,7 +441,9 @@ function check(condition){
   if(!condition)throw Error("Invalid backup");
 }
 async function describe(item){
-  const {name,Category,Color,Temperature,Style,seasons:chosen,favorite,laundry,front,back}=item;
+  const {name,Category,Color,Temperature,seasons:chosen,favorite,laundry,front,back}=item;
+  const styles=[...occasionsFor(item)].sort();
+  const Style=styles.length===1?styles[0]:styles;
   const photo=async blob=>({size:blob.size,hash:await checksum(blob)});
   return {name,Category,Color,Temperature,Style,seasons:[...chosen].sort(),favorite,laundry,
     front:await photo(front),back:back?await photo(back):null};
@@ -491,6 +512,13 @@ async function readBackup(data){
     check(Array.isArray(chosen)&&chosen.length&&chosen.length<=4&&chosen.every(s=>seasons.includes(s)));
     const item={name,favorite,laundry,seasons:chosen};
     for(const key in fields){
+      if(key==="Style"){
+        const styles=occasionsFor(row);
+        check(styles.length>0&&styles.length<=fields.Style.length&&
+          styles.every(value=>fields.Style.includes(value))&&new Set(styles).size===styles.length);
+        item.Style=fields.Style.filter(value=>styles.includes(value));
+        continue;
+      }
       check(fields[key].includes(row[key]));
       item[key]=row[key];
     }
@@ -568,11 +596,11 @@ function dayKey(){return new Date().toDateString()}
 function temperatureLabel(f){
   return f>=80?"Hot":f>=65?"Warm":f>=50?"Cool":"Cold";
 }
-function preference(value){
+function preference(value,key="weather"){
   return new Promise((resolve,reject)=>{
     const tx=settingsDB.transaction("preferences",value?"readwrite":"readonly");
     const store=tx.objectStore("preferences");
-    const op=value?store.put(value,"weather"):store.get("weather");
+    const op=value?store.put(value,key):store.get(key);
     tx.oncomplete=()=>resolve(op.result);
     tx.onabort=()=>reject(tx.error);
   });
@@ -587,6 +615,7 @@ async function rememberWeather(){
   paintWeather();
 }
 function paintWeather(){
+  if($("#planner").open&&lookDegrees!==temperature)resetLook();
   const reading=temperature===null?"":temperature+"°F · "+temperatureLabel(temperature);
   const name=cityChoice?.label||"";
   $("#reading").textContent=reading||(pendingWeather?"Checking weather…":weatherError?"Weather unavailable":"Today’s weather");
@@ -740,3 +769,238 @@ document.addEventListener("visibilitychange",resumeWeather);
 window.addEventListener("pageshow",resumeWeather);
 setInterval(resumeWeather,60000);
 startWeather();
+
+// Outfit matching. Each family allows neutral pieces plus coordinated accents.
+function outfitKey(look){return look.map(i=>i.id).join("/")}
+function suggestLook(closet,options,locked,current,seen){
+  const {degrees,season,occasion,palette,extras}=options;
+  const band=temperatureLabel(degrees);
+  const available=closet.filter(i=>!i.laundry&&occasionsFor(i).includes(occasion)&&
+    i.seasons.includes(season)&&i.Temperature.startsWith(band));
+  const slots={};
+  for(const category of categories){
+    const pool=available.filter(i=>i.Category===category);
+    const fixed=pool.find(i=>locked.has(i.id));
+    slots[category]=fixed?[fixed]:pool;
+  }
+  const missing=[];
+  if(!slots.Dress.length&&(!slots.Top.length||!slots.Bottom.length)){
+    missing.push((!slots.Top.length&&!slots.Bottom.length?"a top and bottom":!slots.Top.length?"a top":"a bottom")+" or a dress");
+  }
+  if(!slots.Shoes.length)missing.push("shoes");
+  if(degrees<65&&!slots.Outerwear.length)missing.push("outerwear");
+  if(missing.length)return {message:"Still needed for "+season+" · "+band+" · "+occasion+" — "+missing.join(", ")+". Check the item tags and laundry status."};
+  const neutral="Black White Gray Charcoal Cream Beige Tan Brown Navy Silver Gold".split(" ");
+  const preferred=palette==="earth"?"Brown Black Tan Beige Olive Cream Green Burgundy":
+    palette==="classic"?"Black White Gray Charcoal Navy Blue":"";
+  const families=["Olive Green","Blue Teal","Red Burgundy Pink","Orange Yellow","Purple Pink","Multicolor","Other"];
+  const last=new Set(current.map(i=>i.id));
+  const order=["Outerwear","Top","Dress","Bottom","Shoes","Accessory"];
+  const jitter=new Map(available.map(i=>[i.id,Math.random()*2]));
+  let best=null;
+  let accessoryMatch=false;
+  for(const family of families){
+    const accents=family.split(" ");
+    const pools={};
+    for(const name of categories){
+      pools[name]=slots[name].filter(i=>neutral.includes(i.Color)||accents.includes(i.Color))
+        .map(item=>{
+          const color=item.Color;
+          let score=preferred.split(" ").includes(color)?2:0;
+          if(palette==="earth"&&["Brown","Olive","Tan"].includes(color))score+=1;
+          if(palette==="mix"&&accents.includes(color))score+=1;
+          if(item.favorite)score+=0.45;
+          if(last.has(item.id))score-=3;
+          return {item,score:score+jitter.get(item.id)};
+        }).sort((a,b)=>b.score-a.score);
+    }
+    for(const base of [["Top","Bottom"],["Dress"]]){
+      const names=order.filter(n=>base.includes(n)||n==="Shoes"||
+        (n==="Outerwear"&&degrees<65)||(n==="Accessory"&&extras&&pools.Accessory.length));
+      if(names.some(n=>!pools[n].length))continue;
+      if([...locked].some(id=>!names.some(n=>pools[n].some(x=>x.item.id===id))))continue;
+      const includesExtra=names.includes("Accessory");
+      if(includesExtra&&!accessoryMatch){best=null;accessoryMatch=true}
+      if(accessoryMatch&&!includesExtra)continue;
+      // Visit only as many combinations as needed to get past earlier suggestions.
+      function visit(index,look,score){
+        if(index===names.length){
+          const key=outfitKey(look);
+          if(key===outfitKey(current))return false;
+          const colors=look.map(i=>i.Color);
+          const rank=score/look.length
+            +(palette==="earth"&&colors.includes("Black")&&colors.includes("Brown")?0.65:0)
+            +(seen.has(key)?0:50);
+          if(!best||rank>best.rank)best={look,rank};
+          return !seen.has(key);
+        }
+        for(const choice of pools[names[index]]){
+          if(visit(index+1,[...look,choice.item],score+choice.score))return true;
+        }
+        return false;
+      }
+      visit(0,[],0);
+    }
+  }
+  if(!best)return {message:current.length?
+    (locked.size?"No other match with those locks. Unlock a piece to try again.":"This is the only matching combination right now."):
+    "The available colors don’t coordinate. Try adding a neutral piece or changing the occasion."};
+  const look=best.look;
+  return {look,message:extras&&!look.some(i=>i.Category==="Accessory")?
+    "No matching accessory was available. Here’s the rest of your outfit.":""};
+}
+
+// Outfit controls
+const planner=$("#planner"),savedLooks=$("#savedLooks"),seasonChoice=$("#seasonChoice");
+const occasion=$("#occasion"),palette=$("#palette"),extras=$("#extras");
+const generate=$("#generate"),keep=$("#keep"),lookMessage=$("#lookMessage");
+const locked=new Set(),seen=new Set(),pieceURLs=[],savedURLs=[];
+let currentLook=[],lookDegrees;
+for(const s of seasons)seasonChoice.add(new Option(s,s));
+for(const s of fields.Style)occasion.add(new Option(s,s));
+function releasePhotos(list){
+  for(const url of list.splice(0))URL.revokeObjectURL(url);
+}
+function pieceRow(item,list,allowLock){
+  const row=document.createElement("div");
+  row.className="piece";
+  const photo=document.createElement(item.back?"button":"div");
+  photo.className="photo";
+  const img=document.createElement("img");
+  img.loading="lazy";
+  photo.append(img);
+  showImage(img,item.front,list);
+  img.alt=item.name+", front";
+  if(item.back){
+    const tag=document.createElement("span");
+    tag.textContent="↻ Back";
+    photo.append(tag);
+    const front=img.src;
+    let back,flipped=false;
+    photo.onclick=()=>{
+      flipped=!flipped;
+      if(flipped&&!back){showImage(img,item.back,list);back=img.src}
+      img.src=flipped?back:front;
+      img.alt=item.name+(flipped?", back":", front");
+      tag.textContent=flipped?"↻ Front":"↻ Back";
+    };
+  }
+  const detail=document.createElement("div");
+  const label=document.createElement("em"),name=document.createElement("strong");
+  label.textContent=item.Category+" · "+item.Color;
+  name.textContent=item.name+(item.laundry?" (in the laundry)":"");
+  detail.append(label,name);
+  row.append(photo,detail);
+  if(allowLock){
+    const pin=button("",()=>{
+      if(locked.has(item.id))locked.delete(item.id);else locked.add(item.id);
+      update();
+      lookMessage.textContent="";
+    },"pin");
+    function update(){
+      const active=locked.has(item.id);
+      pin.setAttribute("aria-pressed",String(active));
+      pin.setAttribute("aria-label","Lock "+item.name);
+      pin.innerHTML=icon("lock")+(active?"Locked":"Lock");
+    }
+    update();
+    row.append(pin);
+  }
+  return row;
+}
+function resetLook(){
+  locked.clear();
+  currentLook=[];
+  releasePhotos(pieceURLs);
+  $("#pieces").replaceChildren();
+  generate.textContent="Generate outfit";
+  keep.hidden=true;
+  lookMessage.textContent="";
+  $("#samples").className=palette.value;
+  $("#paletteHint").textContent={
+    earth:"Favor brown, black, olive and cream.",
+    classic:"Favor black, gray, navy and white.",
+    mix:"Try new pairings across your closet."
+  }[palette.value];
+  lookDegrees=temperature;
+  $("#lookWeather").textContent=temperature===null?"Set today’s weather in My Closet first.":
+    temperature+"°F · "+temperatureLabel(temperature)+(temperature<65?" · Includes outerwear":"");
+  generate.disabled=temperature===null;
+}
+for(const field of [occasion,seasonChoice,palette,extras])field.onchange=resetLook;
+$("#plan").onclick=()=>{
+  const quarter=Math.floor(((new Date().getMonth()+10)%12)/3);
+  seasonChoice.value=seasons[(quarter+(cityChoice?.latitude<0?2:0))%4];
+  extras.checked=false;
+  resetLook();
+  planner.showModal();
+  planner.scrollTop=0;
+};
+planner.onclose=resetLook;
+generate.onclick=()=>{
+  if(lookDegrees!==temperature)resetLook();
+  if(temperature===null)return;
+  const result=suggestLook(items,{degrees:temperature,season:seasonChoice.value,
+    occasion:occasion.value,palette:palette.value,extras:extras.checked},locked,currentLook,seen);
+  lookMessage.textContent=result.message;
+  if(!result.look)return;
+  currentLook=result.look;
+  const key=outfitKey(currentLook);
+  if(seen.has(key))seen.clear();
+  seen.add(key);
+  if(seen.size>100)seen.delete(seen.values().next().value);
+  releasePhotos(pieceURLs);
+  $("#pieces").replaceChildren(...currentLook.map(i=>pieceRow(i,pieceURLs,true)));
+  generate.textContent="Shuffle";
+  keep.hidden=false;
+  keep.textContent="Save outfit";
+  generate.scrollIntoView({block:"nearest"});
+};
+
+// Save references to the existing photos, never a second copy.
+function readLooks(){return preference(undefined,"looks").then(data=>data||[])}
+keep.onclick=async()=>{
+  const look=currentLook,ids=look.map(i=>i.id);
+  keep.disabled=true;
+  try{
+    const saved=await readLooks();
+    if(!saved.some(row=>row.join("/")===ids.join("/")))await preference([ids,...saved],"looks");
+    if(look===currentLook)keep.textContent="Saved";
+  }catch{lookMessage.textContent="Couldn’t save this outfit. Check browser storage."}
+  finally{keep.disabled=false}
+};
+async function displaySaved(){
+  const status=$("#savedMessage"),list=$("#savedList");
+  list.replaceChildren();
+  releasePhotos(savedURLs);
+  status.textContent="Loading…";
+  try{
+    const saved=await readLooks();
+    if(!savedLooks.open)return;
+    status.textContent=saved.length?"":"Tap Save outfit after generating a look to keep it here.";
+    const lookup=new Map(items.map(i=>[i.id,i]));
+    for(const ids of saved){
+      const parts=ids.map(id=>lookup.get(id));
+      const entry=document.createElement("details"),title=document.createElement("summary");
+      title.textContent=parts.map(i=>i?.name||"Deleted item").join(" · ");
+      entry.append(title);
+      for(const part of parts)if(part)entry.append(pieceRow(part,savedURLs,false));
+      const remove=button("Remove from saved",async()=>{
+        remove.disabled=true;
+        try{
+          const all=await readLooks();
+          await preference(all.filter(row=>row.join("/")!==ids.join("/")),"looks");
+          await displaySaved();
+        }catch{remove.disabled=false;status.textContent="Couldn’t remove this outfit."}
+      });
+      entry.append(remove);
+      list.append(entry);
+    }
+  }catch{status.textContent="Can’t open saved outfits. Check browser storage."}
+}
+$("#collection").onclick=()=>{
+  savedLooks.showModal();
+  savedLooks.scrollTop=0;
+  displaySaved();
+};
+savedLooks.onclose=()=>{releasePhotos(savedURLs);$("#savedList").replaceChildren()};
