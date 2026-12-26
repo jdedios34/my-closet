@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; manifest-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#80364a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Closet">
+<title>My Closet | Wardrobe</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="script.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+<div class="brand"><svg viewBox="0 0 44 36" aria-hidden="true"><path d="M17 8a5 5 0 1 1 7 4.6Q22 14 22 17L3 28q-3 3 1 3h36q4 0 1-3L22 17"/></svg>Wardrobe</div>
+<div class="row"><span class="local" id="storage"></span>
+<button id="backup" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>Backup</button></div>
+</div></header>
+<main class="wrap">
+<div class="row"><h1>My Closet <small id="count"></small></h1><button class="primary add">Add item</button></div>
+<div class="tools"><nav aria-label="Category"></nav><button id="filters" aria-expanded="false" aria-controls="panel">Filters</button></div>
+<form hidden id="panel"></form>
+<p id="error" role="alert"></p>
+<section id="empty">
+<svg class="art" viewBox="0 0 400 234" aria-hidden="true">
+<defs>
+<pattern id="stripes" width="5" height="11" patternUnits="userSpaceOnUse"><rect width="5" height="11" fill="#fffaf0"/><rect width="5" height="3" fill="#954457"/></pattern>
+<g id="hanger"><path d="M-5 0a5 5 0 1 1 8 4Q0 6 0 11"/><path fill="#d19a67" d="M0 10l-39 19q-3 4 2 4h74q5 0 2-4zM0 15l29 14h-58z" fill-rule="evenodd"/></g>
+<path id="star" d="M0-11Q1-1 8 0Q1 1 0 11Q-1 1-8 0Q-1-1 0-11" fill="#e7ad54"/>
+</defs>
+<ellipse cx="198" cy="218" rx="176" ry="8" fill="#eadfd6" stroke="none"/>
+<g stroke-width="5" stroke="#483931"><path d="M97 214V33Q97 25 105 25H290Q298 25 298 33V214M83 216h28m173 0h28M98 191h200"/></g>
+<use href="#hanger" x="248" y="25"/>
+<path fill="#d9ad79" d="M219 54h58l3 122-28 1-5-83-3 83h-29z"/>
+<path d="M220 62h56m-47 1q-1 9-10 12m47-12q1 9 11 12m-29-13v19q6 0 6-8V63m-19-9v10m27-10v10m-46 106h27m10 0h26"/>
+<use href="#hanger" x="194" y="25"/>
+<path fill="#889679" d="M177 42l-29 13-17 86 19 5 13-57-3 66h69l-2-66 12 57 18-5-16-85-30-14z"/>
+<path fill="#a8b59a" d="M177 42l4-6h26l5 6-5 23-13-12-13 12z"/>
+<path d="M177 42l17 11 18-11m-18 11v102m5-85v18h20V70zM199 75h20m-14 57 13-14m-58 29h69m9-8 17-5"/>
+<path stroke-width="3" stroke-dasharray="1 15" d="M190 71v73"/>
+<use href="#hanger" x="146" y="25"/>
+<path fill="url(#stripes)" d="M131 43l-26 10-19 34 22 12 7-13-2 60h66l-3-60 8 13 21-12-19-34-25-10q-14 21-30 0z"/>
+<path d="M126 46q20 26 40 0m-51 40-4-19m65 19 4-19m-66 73h64m-88-59 21 12m70 0 21-12"/>
+<g fill="#fbf5e9"><path d="M210 190v-19q2-5 7-1l12 3 13-8 16 13q15 1 14 12z"/><path d="M184 192v-19q2-5 7-1l12 3 13-8 16 13q15 1 14 12z"/></g>
+<path d="M184 187h61m2-2h24m-61-11 6 5m-1-8 6 5m15-4 6 5m-1-8 6 5"/>
+<g fill="#718569"><path d="M57 188q-29-4-34-33 30 4 34 33M58 182q-22-33-7-55 19 22 7 55M59 191q-2-33 24-43-1 31-24 43"/></g>
+<path d="M58 197l-6-52m6 44-23-23m23 27 16-29"/>
+<path fill="#c87754" d="M36 185h43v8h-4l-4 24H45l-5-24h-4z"/><path d="M40 193h35"/>
+<use href="#star" x="56" y="68"/><use href="#star" x="339" y="100"/><use href="#star" transform="translate(356 81) scale(.62)"/>
+</svg>
+<h2>Your closet is empty</h2>
+<p>Add your first piece to start building your closet.</p>
+<button class="primary add">Add your first item</button>
+</section>
+<section hidden id="none"><h2>No matching items</h2><button id="reset">Clear filters</button></section>
+<section id="grid" aria-label="Clothes"></section>
+</main>
+<dialog id="backups" aria-labelledby="backupTitle">
+<div class="row"><h2 id="backupTitle">Closet backup</h2><button class="close" aria-label="Close">×</button></div>
+<p>Export all items and photos in one file. Anyone with the file can see them. On iPhone, set Settings → Apps → Safari → Downloads to “On My iPhone” before saving. Keep backups out of iCloud Drive and GitHub.</p>
+<button class="primary" id="export">Export backup</button>
+<a id="download" hidden>Save backup file</a>
+<p>Import adds missing items and skips identical ones. Different versions of an item are kept separately.</p>
+<button id="import">Import backup</button>
+<input type="file" hidden id="restore">
+<p id="result" role="status"></p>
+</dialog>
+<dialog id="picker" aria-labelledby="pickTitle">
+<div class="row"><h2 id="pickTitle">Choose photo</h2><button class="close" aria-label="Close">×</button></div>
+<button id="take" class="primary">Take photo</button>
+<button id="browse">Choose from library</button>
+<input type="file" hidden id="camera" accept="image/*" capture="environment">
+</dialog>
+<dialog id="editor" aria-labelledby="title">
+<form id="item">
+<div class="row"><h2 id="title">Add item</h2><button type="button" class="close" aria-label="Close">×</button></div>
+<div class="pair" id="photos"></div>
+<input hidden type="file" id="file" accept="image/*,.heic,.heif">
+<p role="alert" id="problem"></p>
+<label>Item name<input id="name" required maxlength="90" pattern=".*\S.*" placeholder="e.g. Black hoodie"></label>
+<div class="pair" id="details"></div>
+<fieldset><legend>Seasons</legend><div id="seasons"></div></fieldset>
+<div class="flags"><label><input type="checkbox" id="favorite">Favorite</label><label><input type="checkbox" id="laundry">In the laundry</label></div>
+<div class="row actions"><button type="button" id="delete">Delete</button><button class="primary" id="save">Save item</button></div>
+</form>
+</dialog>
+<dialog id="crop" aria-labelledby="cropTitle">
+<div class="row"><h2 id="cropTitle">Adjust photo</h2><button class="close" aria-label="Cancel">×</button></div>
+<canvas width="1080" height="1080" aria-label="Drag to position photo" tabindex="0"></canvas>
+<p>Drag to position. Pinch or use the slider to zoom.</p>
+<div class="row"><button id="rotate">Rotate</button><input type="range" id="zoom" aria-label="Zoom" min="1" max="6" step=".01" value="1"></div>
+<button class="primary" id="apply">Use photo</button>
+</dialog>
+</body></html>
